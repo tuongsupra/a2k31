@@ -1,4 +1,5 @@
 window.A2K31_DEFAULTS = {
+  DEFAULT_PIN: 'a2k31',
   INCOME_CATEGORIES: [
     'Đóng quỹ họp lớp',
     'Tài trợ / Ủng hộ',
@@ -33,7 +34,7 @@ window.A2K31_DEFAULTS = {
   getInitialState: function () {
     const today = new Date().toISOString().slice(0, 10);
     return {
-      version: 1,
+      version: 2,
       updatedAt: new Date().toISOString(),
       config: {
         className: 'A2K31 - THPT Nghi Lộc 3',
@@ -44,7 +45,8 @@ window.A2K31_DEFAULTS = {
         bankId: 'VCB',
         bankAccount: '',
         accountName: 'THU QUY A2K31 NGHI LOC 3',
-        transferMemo: 'HoTen A2K31 hop lop'
+        transferMemo: 'HoTen A2K31 hop lop',
+        adminPin: 'a2k31'
       },
       members: [
         { id: 'm1', name: 'Nguyễn Văn Hùng', attendees: 1, status: 'paid', expected: 500000, paid: 500000, note: 'Ban liên lạc' },

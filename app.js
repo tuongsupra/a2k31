@@ -2,10 +2,13 @@
   'use strict';
 
   const STORAGE_KEY = 'a2k31_nghi_loc_3_finance_v1';
+  const AUTH_KEY = 'a2k31_auth_session_v1';
   const DEFAULTS = window.A2K31_DEFAULTS;
 
   let state = null;
   let isSharedMode = false;
+  let currentTxTypeFilter = 'all';
+  let authSession = { isAdmin: false, name: '' };
 
   // ---------- Helpers ----------
   function $(id) {
@@ -59,7 +62,10 @@
 
   // UTF-8 safe base64 encode/decode for shareable links
   function encodeSharePayload(obj) {
-    const json = JSON.stringify(obj);
+    // Strip adminPin before creating public share link
+    const clean = JSON.parse(JSON.stringify(obj));
+    if (clean.config) delete clean.config.adminPin;
+    const json = JSON.stringify(clean);
     const bytes = new TextEncoder().encode(json);
     let binary = '';
     bytes.forEach((b) => { binary += String.fromCharCode(b); });
@@ -74,6 +80,74 @@
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const json = new TextDecoder().decode(bytes);
     return JSON.parse(json);
+  }
+
+  // ---------- Auth (Guest View vs Treasurer Login) ----------
+  function loadAuthSession() {
+    if (isSharedMode) {
+      authSession = { isAdmin: false, name: '' };
+      applyAuthMode();
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem(AUTH_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.isAdmin) {
+          authSession = { isAdmin: true, name: parsed.name || 'Thủ quỹ' };
+          applyAuthMode();
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    authSession = { isAdmin: false, name: '' };
+    applyAuthMode();
+  }
+
+  function setAdminSession(isAdmin, name) {
+    authSession = isAdmin ? { isAdmin: true, name: name || 'Thủ quỹ' } : { isAdmin: false, name: '' };
+    try {
+      if (isAdmin) {
+        sessionStorage.setItem(AUTH_KEY, JSON.stringify(authSession));
+      } else {
+        sessionStorage.removeItem(AUTH_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    applyAuthMode();
+    if (!isAdmin && $('tab-settings').classList.contains('active')) {
+      switchTab('dashboard');
+    }
+    renderAll();
+  }
+
+  function applyAuthMode() {
+    document.body.classList.toggle('mode-admin', authSession.isAdmin);
+    document.body.classList.toggle('mode-guest', !authSession.isAdmin);
+
+    const badge = $('role-badge');
+    if (authSession.isAdmin) {
+      badge.textContent = `Thủ quỹ: ${authSession.name}`;
+      badge.className = 'role-badge role-admin';
+      $('quick-greeting').textContent = `Xin chào ${authSession.name}!`;
+      $('quick-hint').textContent = 'Bạn đang ở chế độ Quản trị — có thể thêm, sửa, xóa và chia sẻ sổ thu chi.';
+    } else {
+      badge.textContent = 'Chế độ Khách xem';
+      badge.className = 'role-badge role-guest';
+      $('quick-greeting').textContent = 'Chào mừng thành viên lớp A2K31!';
+      $('quick-hint').textContent = 'Bạn đang ở chế độ xem công khai. Để chỉnh sửa số liệu, vui lòng bấm "Đăng nhập Thủ quỹ".';
+    }
+  }
+
+  function switchTab(tabName) {
+    if (tabName === 'settings' && !authSession.isAdmin) {
+      tabName = 'dashboard';
+    }
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
   }
 
   // ---------- Persistence ----------
@@ -110,7 +184,7 @@
   function normalizeState(raw) {
     const fallback = DEFAULTS.getInitialState();
     return {
-      version: 1,
+      version: 2,
       updatedAt: raw.updatedAt || new Date().toISOString(),
       config: Object.assign({}, fallback.config, raw.config || {}),
       members: Array.isArray(raw.members) ? raw.members : [],
@@ -148,7 +222,7 @@
     }
   }
 
-  function renderSummary() {
+  function computeTotals() {
     let totalIncome = 0;
     let incomeCount = 0;
     let totalExpense = 0;
@@ -165,17 +239,23 @@
       }
     });
 
-    const balance = totalIncome - totalExpense;
-    $('stat-total-income').textContent = formatVND(totalIncome);
-    $('stat-income-count').textContent = `${incomeCount} khoản thu`;
-    $('stat-total-expense').textContent = formatVND(totalExpense);
-    $('stat-expense-count').textContent = `${expenseCount} khoản chi`;
+    const totalPlanned = state.budget.reduce((sum, b) => sum + (Number(b.planned) || 0), 0);
+    return { totalIncome, incomeCount, totalExpense, expenseCount, balance: totalIncome - totalExpense, totalPlanned };
+  }
+
+  function renderDashboard() {
+    const t = computeTotals();
+
+    $('stat-total-income').textContent = formatVND(t.totalIncome);
+    $('stat-income-count').textContent = `${t.incomeCount} khoản thu`;
+    $('stat-total-expense').textContent = formatVND(t.totalExpense);
+    $('stat-expense-count').textContent = `${t.expenseCount} khoản chi`;
 
     const balEl = $('stat-balance');
-    balEl.textContent = formatVND(balance);
+    balEl.textContent = formatVND(t.balance);
     balEl.classList.remove('text-income', 'text-expense');
-    balEl.classList.add(balance >= 0 ? 'text-income' : 'text-expense');
-    $('stat-balance-note').textContent = balance >= 0 ? 'Quỹ đang dương' : 'Cảnh báo: Chi vượt thu!';
+    balEl.classList.add(t.balance >= 0 ? 'text-income' : 'text-expense');
+    $('stat-balance-note').textContent = t.balance >= 0 ? 'Quỹ đang dương' : 'Cảnh báo: Chi vượt thu!';
 
     const totalMembers = state.members.length;
     const paidMembers = state.members.filter((m) => m.status === 'paid' || m.status === 'sponsor').length;
@@ -184,6 +264,96 @@
     $('stat-member-progress').textContent = `${paidMembers}/${totalMembers}`;
     $('stat-progress-bar').style.width = `${pct}%`;
     $('stat-member-sub').textContent = `${pct}% thành viên đã đóng đủ`;
+
+    // Recent 5 transactions
+    const recent = [...state.transactions]
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id))
+      .slice(0, 5);
+
+    const recentBox = $('dash-recent-list');
+    if (recent.length === 0) {
+      recentBox.innerHTML = '<div class="empty-state">Chưa có giao dịch nào được ghi nhận.</div>';
+    } else {
+      recentBox.innerHTML = recent
+        .map((tx) => {
+          const isInc = tx.type === 'income';
+          const sign = isInc ? '+' : '−';
+          const cls = isInc ? 'text-income' : 'text-expense';
+          return `
+            <div class="recent-row">
+              <div class="recent-main">
+                <div class="recent-title">${escapeHtml(tx.title)}</div>
+                <div class="recent-sub">${escapeHtml(formatDateVN(tx.date))} • ${escapeHtml(tx.category)}${tx.person ? ` • ${escapeHtml(tx.person)}` : ''}</div>
+              </div>
+              <div class="recent-amt ${cls}">${sign}${formatVND(tx.amount)}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // Expense breakdown
+    renderExpenseBreakdown();
+
+    // Budget progress on Dashboard
+    const budgetBox = $('dash-budget-overview');
+    const usedPct = t.totalPlanned > 0 ? Math.min(100, Math.round((t.totalExpense / t.totalPlanned) * 100)) : 0;
+    const diff = t.totalPlanned - t.totalExpense;
+    budgetBox.innerHTML = `
+      <div class="dash-budget-row">
+        <span>Dự toán kế hoạch</span>
+        <strong class="mono-num">${formatVND(t.totalPlanned)}</strong>
+      </div>
+      <div class="dash-budget-row">
+        <span>Đã thực chi (${usedPct}%)</span>
+        <strong class="mono-num text-expense">${formatVND(t.totalExpense)}</strong>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${usedPct}%; background:${diff < 0 ? 'var(--expense)' : 'var(--accent)'};"></div>
+      </div>
+      <div class="dash-budget-row">
+        <span>${diff >= 0 ? 'Còn lại theo dự toán' : 'Vượt dự toán'}</span>
+        <strong class="mono-num ${diff >= 0 ? 'text-income' : 'text-expense'}">${formatVND(Math.abs(diff))}</strong>
+      </div>
+    `;
+  }
+
+  function renderExpenseBreakdown() {
+    const totals = {};
+    let grand = 0;
+    state.transactions.forEach((tx) => {
+      if (tx.type === 'expense') {
+        const amt = Number(tx.amount) || 0;
+        totals[tx.category] = (totals[tx.category] || 0) + amt;
+        grand += amt;
+      }
+    });
+
+    $('breakdown-total-label').textContent = formatVND(grand);
+    const container = $('expense-breakdown');
+
+    const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+    if (entries.length === 0) {
+      container.innerHTML = '<div class="empty-state" style="padding:12px 0;">Chưa có khoản chi nào.</div>';
+      return;
+    }
+
+    container.innerHTML = entries
+      .map(([cat, amt]) => {
+        const pct = grand > 0 ? Math.round((amt / grand) * 100) : 0;
+        return `
+          <div class="breakdown-item">
+            <div class="breakdown-row">
+              <span><strong>${escapeHtml(cat)}</strong> <span class="muted-note">(${pct}%)</span></span>
+              <span class="mono-num text-expense" style="font-weight:600;">${formatVND(amt)}</span>
+            </div>
+            <div class="breakdown-bar-bg">
+              <div class="breakdown-bar-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   function populateCategorySelects() {
@@ -212,12 +382,11 @@
 
   function renderTransactions() {
     const query = ($('tx-search').value || '').trim().toLowerCase();
-    const filterType = $('tx-filter-type').value;
     const filterCat = $('tx-filter-category').value;
 
     const filtered = state.transactions
       .filter((tx) => {
-        if (filterType !== 'all' && tx.type !== filterType) return false;
+        if (currentTxTypeFilter !== 'all' && tx.type !== currentTxTypeFilter) return false;
         if (filterCat !== 'all' && tx.category !== filterCat) return false;
         if (query) {
           const hay = `${tx.title} ${tx.person} ${tx.category} ${tx.note} ${tx.method}`.toLowerCase();
@@ -227,80 +396,49 @@
       })
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
 
+    let fIncome = 0;
+    let fExpense = 0;
+    filtered.forEach((tx) => {
+      if (tx.type === 'income') fIncome += Number(tx.amount) || 0;
+      else fExpense += Number(tx.amount) || 0;
+    });
+    $('tx-summary-inline').textContent = `${filtered.length} giao dịch • Thu: ${formatVND(fIncome)} • Chi: ${formatVND(fExpense)}`;
+
     const tbody = $('tx-tbody');
     const emptyEl = $('tx-empty');
 
     if (filtered.length === 0) {
       tbody.innerHTML = '';
       emptyEl.classList.remove('hidden');
-    } else {
-      emptyEl.classList.add('hidden');
-      tbody.innerHTML = filtered
-        .map((tx) => {
-          const isInc = tx.type === 'income';
-          const sign = isInc ? '+' : '−';
-          const cls = isInc ? 'text-income' : 'text-expense';
-          return `
-            <tr>
-              <td class="mono-num">${escapeHtml(formatDateVN(tx.date))}</td>
-              <td>
-                <div class="cell-title">${escapeHtml(tx.title)}</div>
-                <div class="cell-meta">
-                  <span class="cat-tag">${escapeHtml(tx.category)}</span>
-                  <span>${escapeHtml(tx.method || 'Chuyển khoản')}</span>
-                  ${tx.note ? `<span>• ${escapeHtml(tx.note)}</span>` : ''}
-                </div>
-              </td>
-              <td>${escapeHtml(tx.person || '—')}</td>
-              <td class="col-num mono-num ${cls}" style="font-weight:700;">${sign}${formatVND(tx.amount)}</td>
-              <td class="col-actions no-print">
-                <div class="row-actions">
-                  <button class="btn btn-sm btn-ghost" data-edit-tx="${escapeHtml(tx.id)}" type="button">Sửa</button>
-                  <button class="btn btn-sm btn-danger-outline" data-delete-tx="${escapeHtml(tx.id)}" type="button">Xóa</button>
-                </div>
-              </td>
-            </tr>
-          `;
-        })
-        .join('');
-    }
-
-    renderExpenseBreakdown();
-  }
-
-  function renderExpenseBreakdown() {
-    const totals = {};
-    let grand = 0;
-    state.transactions.forEach((tx) => {
-      if (tx.type === 'expense') {
-        const amt = Number(tx.amount) || 0;
-        totals[tx.category] = (totals[tx.category] || 0) + amt;
-        grand += amt;
-      }
-    });
-
-    $('breakdown-total-label').textContent = `Tổng chi: ${formatVND(grand)}`;
-    const container = $('expense-breakdown');
-
-    const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-    if (entries.length === 0) {
-      container.innerHTML = '<div class="empty-state" style="padding:14px 0;">Chưa có khoản chi nào được ghi nhận.</div>';
       return;
     }
 
-    container.innerHTML = entries
-      .map(([cat, amt]) => {
-        const pct = grand > 0 ? Math.round((amt / grand) * 100) : 0;
+    emptyEl.classList.add('hidden');
+    tbody.innerHTML = filtered
+      .map((tx) => {
+        const isInc = tx.type === 'income';
+        const sign = isInc ? '+' : '−';
+        const cls = isInc ? 'text-income' : 'text-expense';
         return `
-          <div class="breakdown-item">
-            <div class="breakdown-row">
-              <span><strong>${escapeHtml(cat)}</strong> <span class="muted-note">(${pct}%)</span></span>
-              <span class="mono-num text-expense" style="font-weight:600;">${formatVND(amt)}</span>
-            </div>
-            <div class="breakdown-bar-bg">
-              <div class="breakdown-bar-fill" style="width:${pct}%"></div>
-            </div>
-          </div>
+          <tr>
+            <td class="mono-num">${escapeHtml(formatDateVN(tx.date))}</td>
+            <td>
+              <div class="cell-title">${escapeHtml(tx.title)}</div>
+              <div class="cell-meta">
+                <span class="cat-tag">${escapeHtml(tx.category)}</span>
+                <span>${escapeHtml(tx.method || 'Chuyển khoản')}</span>
+                ${tx.note ? `<span>• ${escapeHtml(tx.note)}</span>` : ''}
+              </div>
+            </td>
+            <td>${escapeHtml(tx.person || '—')}</td>
+            <td class="col-num mono-num ${cls}" style="font-weight:700;">${sign}${formatVND(tx.amount)}</td>
+            <td class="col-actions no-print admin-only">
+              <div class="row-actions">
+                <button class="btn btn-sm btn-ghost" data-edit-tx="${escapeHtml(tx.id)}" type="button">Sửa</button>
+                <button class="btn btn-sm btn-danger-outline" data-delete-tx="${escapeHtml(tx.id)}" type="button">Xóa</button>
+              </div>
+            </td>
+          </tr>
         `;
       })
       .join('');
@@ -328,6 +466,9 @@
       return true;
     });
 
+    const totalAttendees = state.members.reduce((sum, m) => sum + (Number(m.attendees) || 0), 0);
+    $('members-subtitle').textContent = `${state.members.length} thành viên trong danh sách • Dự kiến ${totalAttendees} người tham dự.`;
+
     const tbody = $('members-tbody');
     const emptyEl = $('members-empty');
 
@@ -353,7 +494,7 @@
             <td><span class="status-badge ${st.cls}">${st.label}</span></td>
             <td class="col-num mono-num">${formatVND(m.expected)}</td>
             <td class="col-num mono-num ${m.paid > 0 ? 'text-income' : ''}" style="font-weight:700;">${formatVND(m.paid)}</td>
-            <td class="col-actions no-print">
+            <td class="col-actions no-print admin-only">
               <div class="row-actions">
                 ${canQuickPay ? `<button class="btn btn-sm btn-primary" data-quick-pay="${escapeHtml(m.id)}" type="button">Xác nhận đóng</button>` : ''}
                 <button class="btn btn-sm btn-ghost" data-edit-member="${escapeHtml(m.id)}" type="button">Sửa</button>
@@ -368,15 +509,16 @@
 
   function renderBudget() {
     const actualByCat = {};
+    let allExpenses = 0;
     state.transactions.forEach((tx) => {
       if (tx.type === 'expense') {
-        actualByCat[tx.category] = (actualByCat[tx.category] || 0) + (Number(tx.amount) || 0);
+        const amt = Number(tx.amount) || 0;
+        actualByCat[tx.category] = (actualByCat[tx.category] || 0) + amt;
+        allExpenses += amt;
       }
     });
 
     let totalPlanned = 0;
-    let totalActual = 0;
-
     const tbody = $('budget-tbody');
     tbody.innerHTML = state.budget
       .map((item) => {
@@ -384,7 +526,6 @@
         const actual = actualByCat[item.category] || 0;
         const diff = planned - actual;
         totalPlanned += planned;
-        totalActual += actual;
 
         const diffClass = diff >= 0 ? 'text-income' : 'text-expense';
         const diffLabel = diff >= 0 ? `Còn ${formatVND(diff)}` : `Vượt ${formatVND(Math.abs(diff))}`;
@@ -396,7 +537,7 @@
             <td class="col-num mono-num">${formatVND(planned)}</td>
             <td class="col-num mono-num text-expense">${formatVND(actual)}</td>
             <td class="col-num mono-num ${diffClass}" style="font-weight:700;">${diffLabel}</td>
-            <td class="col-actions no-print">
+            <td class="col-actions no-print admin-only">
               <div class="row-actions">
                 <button class="btn btn-sm btn-ghost" data-edit-budget="${escapeHtml(item.id)}" type="button">Sửa</button>
                 <button class="btn btn-sm btn-danger-outline" data-delete-budget="${escapeHtml(item.id)}" type="button">Xóa</button>
@@ -406,12 +547,6 @@
         `;
       })
       .join('');
-
-    // Include any actual expenses outside planned categories in grand actual
-    let allExpenses = 0;
-    state.transactions.forEach((tx) => {
-      if (tx.type === 'expense') allExpenses += Number(tx.amount) || 0;
-    });
 
     const expectedIncome = state.members.reduce(
       (sum, m) => sum + Math.max(Number(m.expected) || 0, Number(m.paid) || 0),
@@ -439,11 +574,12 @@
     $('cfg-bank-account').value = c.bankAccount || '';
     $('cfg-account-name').value = c.accountName || '';
     $('cfg-transfer-memo').value = c.transferMemo || '';
+    $('cfg-admin-pin').value = '';
   }
 
   function renderAll() {
     renderHeader();
-    renderSummary();
+    renderDashboard();
     populateCategorySelects();
     renderTransactions();
     renderMembers();
@@ -451,17 +587,43 @@
     renderSettingsForm();
   }
 
-  // ---------- Actions ----------
-  function resetTxForm() {
-    $('tx-id').value = '';
-    $('tx-form-heading').textContent = 'Ghi nhận khoản Thu / Chi';
-    $('btn-submit-tx').textContent = 'Lưu giao dịch';
-    $('btn-cancel-edit-tx').classList.add('hidden');
-    $('tx-amount').value = '';
-    $('tx-title').value = '';
-    $('tx-person').value = '';
-    $('tx-note').value = '';
-    $('tx-date').value = new Date().toISOString().slice(0, 10);
+  // ---------- Modals & Actions ----------
+  function openTxModal(defaultType, editTx) {
+    if (!authSession.isAdmin) {
+      $('modal-login').showModal();
+      return;
+    }
+
+    if (editTx) {
+      $('tx-modal-title').textContent = 'Chỉnh sửa giao dịch';
+      $('btn-submit-tx').textContent = 'Cập nhật';
+      $('tx-id').value = editTx.id;
+      document.querySelector(`input[name="txType"][value="${editTx.type}"]`).checked = true;
+      populateCategorySelects();
+      $('tx-amount').value = formatNumberInput(editTx.amount);
+      $('tx-title').value = editTx.title;
+      $('tx-category').value = editTx.category;
+      $('tx-date').value = editTx.date || new Date().toISOString().slice(0, 10);
+      $('tx-person').value = editTx.person || '';
+      $('tx-method').value = editTx.method || 'Chuyển khoản';
+      $('tx-note').value = editTx.note || '';
+    } else {
+      const t = defaultType === 'expense' ? 'expense' : 'income';
+      $('tx-modal-title').textContent = t === 'income' ? 'Ghi nhận khoản Thu mới' : 'Ghi nhận khoản Chi mới';
+      $('btn-submit-tx').textContent = 'Lưu giao dịch';
+      $('tx-id').value = '';
+      document.querySelector(`input[name="txType"][value="${t}"]`).checked = true;
+      populateCategorySelects();
+      $('tx-amount').value = '';
+      $('tx-title').value = '';
+      $('tx-date').value = new Date().toISOString().slice(0, 10);
+      $('tx-person').value = authSession.name || '';
+      $('tx-method').value = 'Chuyển khoản';
+      $('tx-note').value = '';
+    }
+
+    $('modal-tx').showModal();
+    setTimeout(() => $('tx-amount').focus(), 40);
   }
 
   function openQrModal() {
@@ -484,8 +646,8 @@
     } else {
       wrap.innerHTML = `
         <div>
-          <strong>Chưa có số tài khoản thủ quỹ</strong>
-          <p style="margin:6px 0 0;">Bấm "Cập nhật STK" bên dưới để nhập ngân hàng và số tài khoản, mã VietQR sẽ tự động hiển thị tại đây.</p>
+          <strong>Chưa cập nhật số tài khoản thủ quỹ</strong>
+          <p style="margin:6px 0 0;">Thủ quỹ đăng nhập và vào mục Cấu hình để nhập STK, mã VietQR sẽ tự động hiển thị tại đây.</p>
         </div>
       `;
     }
@@ -498,8 +660,8 @@
       const encoded = encodeSharePayload(state);
       const url = `${window.location.origin}${window.location.pathname}#share=${encoded}`;
       await navigator.clipboard.writeText(url);
-      showToast('Đã sao chép link chia sẻ! Gửi vào nhóm lớp để mọi người cùng xem.');
-    } catch (err) {
+      showToast('Đã sao chép link công khai! Gửi vào nhóm lớp để mọi người cùng xem.');
+    } catch {
       const encoded = encodeSharePayload(state);
       const url = `${window.location.origin}${window.location.pathname}#share=${encoded}`;
       window.prompt('Sao chép đường link chia sẻ bên dưới:', url);
@@ -561,11 +723,44 @@
   function bindEvents() {
     // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
-      });
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Dashboard shortcuts
+    $('btn-dash-go-tx').addEventListener('click', () => switchTab('transactions'));
+    $('btn-see-all-tx').addEventListener('click', () => switchTab('transactions'));
+    $('btn-see-budget').addEventListener('click', () => switchTab('budget'));
+    $('btn-dash-add-income').addEventListener('click', () => openTxModal('income'));
+    $('btn-dash-add-expense').addEventListener('click', () => openTxModal('expense'));
+    $('btn-open-income-modal').addEventListener('click', () => openTxModal('income'));
+    $('btn-open-expense-modal').addEventListener('click', () => openTxModal('expense'));
+
+    // Auth Login / Logout
+    $('btn-open-login').addEventListener('click', () => {
+      $('login-error').classList.add('hidden');
+      $('login-pin').value = '';
+      $('modal-login').showModal();
+      setTimeout(() => $('login-pin').focus(), 40);
+    });
+
+    $('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const enteredPin = ($('login-pin').value || '').trim();
+      const expectedPin = (state.config.adminPin || DEFAULTS.DEFAULT_PIN).trim();
+      if (enteredPin.toLowerCase() !== expectedPin.toLowerCase()) {
+        $('login-error').classList.remove('hidden');
+        $('login-pin').select();
+        return;
+      }
+      const name = ($('login-name').value || '').trim() || 'Thủ quỹ A2K31';
+      $('modal-login').close();
+      setAdminSession(true, name);
+      showToast(`Đã đăng nhập chế độ Thủ quỹ (${name}).`);
+    });
+
+    $('btn-logout').addEventListener('click', () => {
+      setAdminSession(false);
+      showToast('Đã chuyển về chế độ Khách xem.');
     });
 
     // Numeric input formatting
@@ -575,12 +770,19 @@
       });
     });
 
+    // Quick amount chips
+    document.querySelectorAll('[data-quick-amount]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $('tx-amount').value = formatNumberInput(chip.dataset.quickAmount);
+      });
+    });
+
     // Transaction type radio -> update categories
     document.querySelectorAll('input[name="txType"]').forEach((r) => {
       r.addEventListener('change', populateCategorySelects);
     });
 
-    // Submit transaction
+    // Submit transaction modal
     $('tx-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const amount = parseNumberInput($('tx-amount').value);
@@ -613,15 +815,20 @@
         showToast(type === 'income' ? 'Đã ghi nhận khoản Thu.' : 'Đã ghi nhận khoản Chi.');
       }
 
-      resetTxForm();
+      $('modal-tx').close();
       saveState();
     });
 
-    $('btn-cancel-edit-tx').addEventListener('click', resetTxForm);
+    // Fast filter chips in Thu / Chi tab
+    document.querySelectorAll('.filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        currentTxTypeFilter = chip.dataset.txType;
+        document.querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('active', c === chip));
+        renderTransactions();
+      });
+    });
 
-    // Transaction filters
     $('tx-search').addEventListener('input', renderTransactions);
-    $('tx-filter-type').addEventListener('change', renderTransactions);
     $('tx-filter-category').addEventListener('change', renderTransactions);
 
     // Transaction table row actions
@@ -629,21 +836,7 @@
       const editBtn = e.target.closest('[data-edit-tx]');
       if (editBtn) {
         const tx = state.transactions.find((t) => t.id === editBtn.dataset.editTx);
-        if (!tx) return;
-        $('tx-id').value = tx.id;
-        document.querySelector(`input[name="txType"][value="${tx.type}"]`).checked = true;
-        populateCategorySelects();
-        $('tx-amount').value = formatNumberInput(tx.amount);
-        $('tx-title').value = tx.title;
-        $('tx-category').value = tx.category;
-        $('tx-date').value = tx.date;
-        $('tx-person').value = tx.person || '';
-        $('tx-method').value = tx.method || 'Chuyển khoản';
-        $('tx-note').value = tx.note || '';
-        $('tx-form-heading').textContent = 'Chỉnh sửa giao dịch';
-        $('btn-submit-tx').textContent = 'Cập nhật';
-        $('btn-cancel-edit-tx').classList.remove('hidden');
-        $('tx-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (tx) openTxModal(tx.type, tx);
         return;
       }
 
@@ -652,7 +845,6 @@
         const id = delBtn.dataset.deleteTx;
         if (!window.confirm('Bạn có chắc muốn xóa giao dịch này khỏi sổ thu chi?')) return;
         state.transactions = state.transactions.filter((t) => t.id !== id);
-        if ($('tx-id').value === id) resetTxForm();
         saveState();
         showToast('Đã xóa giao dịch.');
       }
@@ -855,6 +1047,7 @@
     // Settings form
     $('settings-form').addEventListener('submit', (e) => {
       e.preventDefault();
+      const newPin = ($('cfg-admin-pin').value || '').trim();
       state.config = {
         className: $('cfg-class-name').value.trim() || 'A2K31 - THPT Nghi Lộc 3',
         eventTitle: $('cfg-event-title').value.trim() || 'Kế Hoạch Thu / Chi Họp Lớp A2K31',
@@ -864,10 +1057,11 @@
         bankId: $('cfg-bank-id').value,
         bankAccount: $('cfg-bank-account').value.trim(),
         accountName: $('cfg-account-name').value.trim(),
-        transferMemo: $('cfg-transfer-memo').value.trim()
+        transferMemo: $('cfg-transfer-memo').value.trim(),
+        adminPin: newPin || state.config.adminPin || DEFAULTS.DEFAULT_PIN
       };
       saveState();
-      showToast('Đã lưu cấu hình kế hoạch họp lớp.');
+      showToast(newPin ? 'Đã lưu cấu hình & đổi mã PIN Thủ quỹ.' : 'Đã lưu cấu hình kế hoạch họp lớp.');
     });
 
     // Header & Backup buttons
@@ -892,7 +1086,7 @@
 
     $('btn-edit-bank-from-qr').addEventListener('click', () => {
       $('modal-qr').close();
-      $('tab-btn-settings').click();
+      switchTab('settings');
       $('cfg-bank-account').focus();
     });
 
@@ -954,6 +1148,7 @@
       $('shared-banner').classList.add('hidden');
       history.replaceState(null, '', window.location.pathname);
       state = loadState();
+      loadAuthSession();
       renderAll();
       showToast('Đã quay về dữ liệu trên máy của bạn.');
     });
@@ -975,7 +1170,7 @@
 
   // ---------- Init ----------
   state = loadState();
-  $('tx-date').value = new Date().toISOString().slice(0, 10);
+  loadAuthSession();
   bindEvents();
   renderAll();
 })();
