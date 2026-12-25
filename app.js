@@ -15,6 +15,21 @@
     return document.getElementById(id);
   }
 
+  function openModal(id) {
+    const el = $(id);
+    if (!el) return;
+    el.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal(id) {
+    const el = typeof id === 'string' ? $(id) : id;
+    if (!el) return;
+    el.classList.add('hidden');
+    const anyOpen = document.querySelector('.modal-overlay:not(.hidden)');
+    if (!anyOpen) document.body.style.overflow = '';
+  }
+
   function uid(prefix) {
     return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
@@ -590,7 +605,7 @@
   // ---------- Modals & Actions ----------
   function openTxModal(defaultType, editTx) {
     if (!authSession.isAdmin) {
-      $('modal-login').showModal();
+      openModal('modal-login');
       return;
     }
 
@@ -622,7 +637,7 @@
       $('tx-note').value = '';
     }
 
-    $('modal-tx').showModal();
+    openModal('modal-tx');
     setTimeout(() => $('tx-amount').focus(), 40);
   }
 
@@ -652,7 +667,7 @@
       `;
     }
 
-    $('modal-qr').showModal();
+    openModal('modal-qr');
   }
 
   async function copyShareLink() {
@@ -739,7 +754,7 @@
     $('btn-open-login').addEventListener('click', () => {
       $('login-error').classList.add('hidden');
       $('login-pin').value = '';
-      $('modal-login').showModal();
+      openModal('modal-login');
       setTimeout(() => $('login-pin').focus(), 40);
     });
 
@@ -753,7 +768,7 @@
         return;
       }
       const name = ($('login-name').value || '').trim() || 'Thủ quỹ A2K31';
-      $('modal-login').close();
+      closeModal('modal-login');
       setAdminSession(true, name);
       showToast(`Đã đăng nhập chế độ Thủ quỹ (${name}).`);
     });
@@ -815,7 +830,7 @@
         showToast(type === 'income' ? 'Đã ghi nhận khoản Thu.' : 'Đã ghi nhận khoản Chi.');
       }
 
-      $('modal-tx').close();
+      closeModal('modal-tx');
       saveState();
     });
 
@@ -863,7 +878,7 @@
       $('member-expected').value = formatNumberInput(state.config.defaultFee);
       $('member-paid').value = '0';
       $('member-note').value = '';
-      $('modal-member').showModal();
+      openModal('modal-member');
     });
 
     $('member-status').addEventListener('change', (e) => {
@@ -902,13 +917,13 @@
         showToast('Đã thêm thành viên vào danh sách.');
       }
 
-      $('modal-member').close();
+      closeModal('modal-member');
       saveState();
     });
 
     $('btn-open-bulk-member').addEventListener('click', () => {
       $('bulk-member-names').value = '';
-      $('modal-bulk-member').showModal();
+      openModal('modal-bulk-member');
     });
 
     $('bulk-member-form').addEventListener('submit', (e) => {
@@ -932,7 +947,7 @@
           note: ''
         });
       });
-      $('modal-bulk-member').close();
+      closeModal('modal-bulk-member');
       saveState();
       showToast(`Đã thêm ${lines.length} thành viên vào danh sách.`);
     });
@@ -977,7 +992,7 @@
         $('member-expected').value = formatNumberInput(m.expected);
         $('member-paid').value = formatNumberInput(m.paid);
         $('member-note').value = m.note || '';
-        $('modal-member').showModal();
+        openModal('modal-member');
         return;
       }
 
@@ -996,7 +1011,7 @@
       $('budget-id').value = '';
       $('budget-planned').value = '';
       $('budget-note').value = '';
-      $('modal-budget').showModal();
+      openModal('modal-budget');
     });
 
     $('budget-form').addEventListener('submit', (e) => {
@@ -1017,7 +1032,7 @@
         state.budget.push(payload);
         showToast('Đã thêm hạng mục dự toán.');
       }
-      $('modal-budget').close();
+      closeModal('modal-budget');
       saveState();
     });
 
@@ -1031,7 +1046,7 @@
         $('budget-category').value = b.category;
         $('budget-planned').value = formatNumberInput(b.planned);
         $('budget-note').value = b.note || '';
-        $('modal-budget').showModal();
+        openModal('modal-budget');
         return;
       }
 
@@ -1085,7 +1100,7 @@
     });
 
     $('btn-edit-bank-from-qr').addEventListener('click', () => {
-      $('modal-qr').close();
+      closeModal('modal-qr');
       switchTab('settings');
       $('cfg-bank-account').focus();
     });
@@ -1156,15 +1171,20 @@
     // Close modals
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const dlg = $(btn.dataset.closeModal);
-        if (dlg) dlg.close();
+        closeModal(btn.dataset.closeModal);
       });
     });
 
-    document.querySelectorAll('dialog.modal').forEach((dlg) => {
-      dlg.addEventListener('click', (e) => {
-        if (e.target === dlg) dlg.close();
+    document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal(overlay);
       });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay:not(.hidden)').forEach((overlay) => closeModal(overlay));
+      }
     });
   }
 

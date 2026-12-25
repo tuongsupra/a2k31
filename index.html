@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body class="mode-guest">
   <!-- Shared Snapshot Banner -->
@@ -468,10 +468,10 @@
   </footer>
 
   <!-- MODAL: Login (Treasurer) -->
-  <dialog id="modal-login" class="modal">
+  <div id="modal-login" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>Đăng nhập chế độ Thủ quỹ</h3>
+        <h3 id="login-modal-title">Đăng nhập chế độ Thủ quỹ</h3>
         <button class="icon-btn" data-close-modal="modal-login" type="button" aria-label="Đóng">&times;</button>
       </div>
       <form id="login-form" class="modal-body stack-form">
@@ -492,11 +492,11 @@
         </div>
       </form>
     </div>
-  </dialog>
+  </div>
 
   <!-- MODAL: Add / Edit Transaction (Fast Popup) -->
-  <dialog id="modal-tx" class="modal modal-wide">
-    <div class="modal-box">
+  <div id="modal-tx" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
+    <div class="modal-box modal-wide">
       <div class="modal-header">
         <h3 id="tx-modal-title">Ghi nhận khoản Thu / Chi</h3>
         <button class="icon-btn" data-close-modal="modal-tx" type="button" aria-label="Đóng">&times;</button>
@@ -566,13 +566,13 @@
         </div>
       </form>
     </div>
-  </dialog>
+  </div>
 
   <!-- MODAL: QR Payment -->
-  <dialog id="modal-qr" class="modal">
+  <div id="modal-qr" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>Thông tin chuyển khoản đóng quỹ</h3>
+        <h3 id="qr-modal-title">Thông tin chuyển khoản đóng quỹ</h3>
         <button class="icon-btn" data-close-modal="modal-qr" type="button" aria-label="Đóng">&times;</button>
       </div>
       <div class="modal-body qr-modal-body">
@@ -590,10 +590,10 @@
         </div>
       </div>
     </div>
-  </dialog>
+  </div>
 
   <!-- MODAL: Add / Edit Member -->
-  <dialog id="modal-member" class="modal">
+  <div id="modal-member" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="member-modal-title">Thêm thành viên lớp</h3>
@@ -640,13 +640,13 @@
         </div>
       </form>
     </div>
-  </dialog>
+  </div>
 
   <!-- MODAL: Bulk Add Members -->
-  <dialog id="modal-bulk-member" class="modal">
+  <div id="modal-bulk-member" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bulk-member-title">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>Nhập nhanh danh sách thành viên</h3>
+        <h3 id="bulk-member-title">Nhập nhanh danh sách thành viên</h3>
         <button class="icon-btn" data-close-modal="modal-bulk-member" type="button" aria-label="Đóng">&times;</button>
       </div>
       <form id="bulk-member-form" class="modal-body stack-form">
@@ -660,10 +660,10 @@
         </div>
       </form>
     </div>
-  </dialog>
+  </div>
 
   <!-- MODAL: Add / Edit Budget Item -->
-  <dialog id="modal-budget" class="modal">
+  <div id="modal-budget" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="budget-modal-title">Hạng mục dự toán</h3>
@@ -689,11 +689,11 @@
         </div>
       </form>
     </div>
-  </dialog>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="data.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
