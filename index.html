@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quỹ Họp Lớp A2K31 - THPT Nghi Lộc 3</title>
+  <meta name="description" content="Hệ thống quản lý thu chi, theo dõi đóng quỹ và dự toán kế hoạch họp lớp A2K31 - THPT Nghi Lộc 3 minh bạch, dễ chia sẻ." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="shared-banner" class="shared-banner hidden" role="status">
+    <div class="container shared-banner-inner">
+      <div class="shared-banner-text">
+        <strong>Chế độ xem công khai:</strong> Bạn đang xem bản sao kê quỹ được chia sẻ qua liên kết. Các thay đổi tạm thời sẽ không lưu đè dữ liệu gốc của bạn.
+      </div>
+      <div class="shared-banner-actions">
+        <button id="btn-import-shared" class="btn btn-sm btn-primary" type="button">Lưu bản này vào máy</button>
+        <button id="btn-exit-shared" class="btn btn-sm btn-ghost" type="button">Quay về dữ liệu của tôi</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-emblem" aria-hidden="true">A2</div>
+        <div class="brand-meta">
+          <div class="brand-kicker" id="display-class-name">A2K31 - THPT Nghi Lộc 3</div>
+          <h1 class="brand-title" id="display-event-title">Quỹ Họp Lớp A2K31 - Nghi Lộc 3</h1>
+          <div class="event-details-row">
+            <span id="display-event-date">Dự kiến: 2026</span>
+            <span class="dot-sep" aria-hidden="true">•</span>
+            <span id="display-event-location">Nghi Lộc, Nghệ An</span>
+            <span class="dot-sep" aria-hidden="true">•</span>
+            <span id="display-default-fee">Mức đóng: 500.000 ₫/người</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions no-print">
+        <button id="btn-open-qr" class="btn btn-secondary" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14h1v1h-1zM14 20h1v1h-1zM18 18h3v3h-3z"/></svg>
+          <span>QR Chuyển khoản</span>
+        </button>
+        <button id="btn-share-link" class="btn btn-secondary" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>Chia sẻ link</span>
+        </button>
+        <button id="btn-print-report" class="btn btn-primary" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>In sao kê</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Summary Strip -->
+    <section class="summary-grid" aria-label="Tổng quan tài chính">
+      <article class="summary-card">
+        <div class="summary-label">Tổng thu thực tế</div>
+        <div class="summary-value text-income" id="stat-total-income">0 ₫</div>
+        <div class="summary-sub" id="stat-income-count">0 khoản thu</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">Tổng chi thực tế</div>
+        <div class="summary-value text-expense" id="stat-total-expense">0 ₫</div>
+        <div class="summary-sub" id="stat-expense-count">0 khoản chi</div>
+      </article>
+      <article class="summary-card summary-card-balance">
+        <div class="summary-label">Tồn quỹ hiện tại</div>
+        <div class="summary-value" id="stat-balance">0 ₫</div>
+        <div class="summary-sub" id="stat-balance-note">Cân đối thu - chi</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">Tiến độ đóng quỹ</div>
+        <div class="summary-value" id="stat-member-progress">0/0</div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="stat-progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="summary-sub" id="stat-member-sub">0% thành viên đã đóng</div>
+      </article>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-bar no-print" aria-label="Chức năng chính">
+      <button class="tab-btn active" data-tab="transactions" id="tab-btn-transactions" type="button">
+        Sổ Thu / Chi
+      </button>
+      <button class="tab-btn" data-tab="members" id="tab-btn-members" type="button">
+        Danh Sách Đóng Quỹ
+      </button>
+      <button class="tab-btn" data-tab="budget" id="tab-btn-budget" type="button">
+        Dự Toán Kế Hoạch
+      </button>
+      <button class="tab-btn" data-tab="settings" id="tab-btn-settings" type="button">
+        Cấu Hình &amp; Sao Lưu
+      </button>
+    </nav>
+
+    <!-- TAB 1: TRANSACTIONS -->
+    <section id="tab-transactions" class="tab-panel active">
+      <div class="panel-grid">
+        <!-- Quick Add Form -->
+        <aside class="surface-card form-card no-print">
+          <div class="card-header">
+            <h2 id="tx-form-heading">Ghi nhận khoản Thu / Chi</h2>
+            <button id="btn-cancel-edit-tx" class="btn btn-sm btn-ghost hidden" type="button">Hủy sửa</button>
+          </div>
+          <form id="tx-form" class="stack-form">
+            <input type="hidden" id="tx-id" />
+            <div class="type-toggle" role="radiogroup" aria-label="Loại giao dịch">
+              <label class="type-option">
+                <input type="radio" name="txType" value="income" checked />
+                <span class="type-pill income-pill">+ Khoản Thu</span>
+              </label>
+              <label class="type-option">
+                <input type="radio" name="txType" value="expense" />
+                <span class="type-pill expense-pill">− Khoản Chi</span>
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label for="tx-amount">Số tiền (VNĐ) <span class="req">*</span></label>
+              <input id="tx-amount" type="text" inputmode="numeric" placeholder="Ví dụ: 500.000" required />
+            </div>
+
+            <div class="form-row">
+              <label for="tx-title">Nội dung / Mô tả <span class="req">*</span></label>
+              <input id="tx-title" type="text" placeholder="Ví dụ: Nguyễn Văn An đóng quỹ họp lớp" required maxlength="140" />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-row">
+                <label for="tx-category">Hạng mục</label>
+                <select id="tx-category"></select>
+              </div>
+              <div class="form-row">
+                <label for="tx-date">Ngày giao dịch</label>
+                <input id="tx-date" type="date" required />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-row">
+                <label for="tx-person">Người nộp / Người chi</label>
+                <input id="tx-person" type="text" placeholder="Họ tên thành viên" maxlength="80" />
+              </div>
+              <div class="form-row">
+                <label for="tx-method">Hình thức</label>
+                <select id="tx-method">
+                  <option value="Chuyển khoản">Chuyển khoản</option>
+                  <option value="Tiền mặt">Tiền mặt</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label for="tx-note">Ghi chú thêm</label>
+              <input id="tx-note" type="text" placeholder="Mã giao dịch, hóa đơn, đi kèm..." maxlength="160" />
+            </div>
+
+            <button id="btn-submit-tx" class="btn btn-primary btn-block" type="submit">Lưu giao dịch</button>
+          </form>
+        </aside>
+
+        <!-- Ledger Table + Category Breakdown -->
+        <div class="ledger-column">
+          <div class="surface-card">
+            <div class="card-header ledger-header">
+              <h2>Chi tiết sổ thu chi</h2>
+              <div class="filter-bar no-print">
+                <input id="tx-search" type="search" class="search-input" placeholder="Tìm theo tên, nội dung, ghi chú..." />
+                <select id="tx-filter-type" aria-label="Lọc loại giao dịch">
+                  <option value="all">Tất cả Thu &amp; Chi</option>
+                  <option value="income">Chỉ khoản Thu</option>
+                  <option value="expense">Chỉ khoản Chi</option>
+                </select>
+                <select id="tx-filter-category" aria-label="Lọc hạng mục">
+                  <option value="all">Mọi hạng mục</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table" id="tx-table">
+                <thead>
+                  <tr>
+                    <th>Ngày</th>
+                    <th>Nội dung &amp; Hạng mục</th>
+                    <th>Người thực hiện</th>
+                    <th class="col-num">Số tiền</th>
+                    <th class="col-actions no-print">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="tx-tbody"></tbody>
+              </table>
+            </div>
+            <div id="tx-empty" class="empty-state hidden">
+              Chưa có giao dịch nào phù hợp với bộ lọc hiện tại.
+            </div>
+          </div>
+
+          <!-- Expense Breakdown -->
+          <div class="surface-card breakdown-card">
+            <div class="card-header">
+              <h2>Cơ cấu chi tiêu theo hạng mục</h2>
+              <span class="muted-note" id="breakdown-total-label">Tổng chi: 0 ₫</span>
+            </div>
+            <div id="expense-breakdown" class="breakdown-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MEMBERS -->
+    <section id="tab-members" class="tab-panel">
+      <div class="surface-card">
+        <div class="card-header members-header">
+          <div>
+            <h2>Danh sách đóng quỹ lớp A2K31</h2>
+            <p class="card-subtitle">Bấm nút <strong>Xác nhận đóng</strong> để tự động ghi nhận khoản thu vào Sổ Thu / Chi.</p>
+          </div>
+          <div class="header-tools no-print">
+            <button id="btn-open-add-member" class="btn btn-primary" type="button">+ Thêm thành viên</button>
+            <button id="btn-open-bulk-member" class="btn btn-secondary" type="button">Nhập nhanh danh sách</button>
+          </div>
+        </div>
+
+        <div class="filter-bar members-filter no-print">
+          <input id="member-search" type="search" class="search-input" placeholder="Tìm tên thành viên, ghi chú..." />
+          <select id="member-filter-status" aria-label="Lọc trạng thái đóng quỹ">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="paid">Đã đóng đủ</option>
+            <option value="partial">Đóng một phần</option>
+            <option value="unpaid">Chưa đóng</option>
+            <option value="sponsor">Tài trợ / Ủng hộ thêm</option>
+          </select>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="sync-member-to-tx" checked />
+            <span>Tự động ghi vào Sổ Thu/Chi khi xác nhận đóng</span>
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="members-table">
+            <thead>
+              <tr>
+                <th class="col-idx">#</th>
+                <th>Thành viên</th>
+                <th>Tham dự</th>
+                <th>Trạng thái</th>
+                <th class="col-num">Mức đóng</th>
+                <th class="col-num">Đã đóng</th>
+                <th class="col-actions no-print">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="members-tbody"></tbody>
+          </table>
+        </div>
+        <div id="members-empty" class="empty-state hidden">
+          Chưa có thành viên nào trong danh sách. Hãy bấm "Thêm thành viên" hoặc "Nhập nhanh danh sách".
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BUDGET -->
+    <section id="tab-budget" class="tab-panel">
+      <div class="budget-summary-strip">
+        <div class="surface-card mini-stat">
+          <span class="summary-label">Tổng dự toán chi</span>
+          <strong class="mono-num" id="budget-total-planned">0 ₫</strong>
+        </div>
+        <div class="surface-card mini-stat">
+          <span class="summary-label">Thực chi (đối chiếu sổ)</span>
+          <strong class="mono-num text-expense" id="budget-total-actual">0 ₫</strong>
+        </div>
+        <div class="surface-card mini-stat">
+          <span class="summary-label">Chênh lệch (Dự toán − Thực chi)</span>
+          <strong class="mono-num" id="budget-total-diff">0 ₫</strong>
+        </div>
+        <div class="surface-card mini-stat">
+          <span class="summary-label">Dự kiến tổng thu (theo DS lớp)</span>
+          <strong class="mono-num text-income" id="budget-expected-income">0 ₫</strong>
+        </div>
+      </div>
+
+      <div class="surface-card">
+        <div class="card-header">
+          <div>
+            <h2>Kế hoạch dự toán chi tiêu họp lớp</h2>
+            <p class="card-subtitle">Số liệu thực chi được tự động tổng hợp từ các khoản Chi cùng hạng mục trong Sổ Thu / Chi.</p>
+          </div>
+          <button id="btn-add-budget" class="btn btn-primary no-print" type="button">+ Thêm hạng mục dự toán</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="budget-table">
+            <thead>
+              <tr>
+                <th>Hạng mục chi</th>
+                <th>Mô tả kế hoạch</th>
+                <th class="col-num">Dự toán</th>
+                <th class="col-num">Thực chi</th>
+                <th class="col-num">Còn lại / Vượt</th>
+                <th class="col-actions no-print">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="budget-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS & BACKUP -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <div class="surface-card">
+          <div class="card-header">
+            <h2>Thông tin kế hoạch họp lớp &amp; Tài khoản thủ quỹ</h2>
+          </div>
+          <form id="settings-form" class="stack-form">
+            <div class="form-row-2">
+              <div class="form-row">
+                <label for="cfg-class-name">Tên lớp / Niên khóa</label>
+                <input id="cfg-class-name" type="text" required />
+              </div>
+              <div class="form-row">
+                <label for="cfg-default-fee">Mức đóng quỹ mặc định (VNĐ)</label>
+                <input id="cfg-default-fee" type="text" inputmode="numeric" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="cfg-event-title">Tiêu đề sự kiện</label>
+              <input id="cfg-event-title" type="text" required />
+            </div>
+            <div class="form-row-2">
+              <div class="form-row">
+                <label for="cfg-event-date">Thời gian dự kiến</label>
+                <input id="cfg-event-date" type="text" placeholder="VD: Thứ 7, 20/06/2026" />
+              </div>
+              <div class="form-row">
+                <label for="cfg-event-location">Địa điểm tổ chức</label>
+                <input id="cfg-event-location" type="text" placeholder="VD: Quán Xanh, Nghi Lộc, Nghệ An" />
+              </div>
+            </div>
+
+            <hr class="divider" />
+            <h3 class="sub-heading">Thông tin nhận chuyển khoản (hiển thị mã VietQR)</h3>
+
+            <div class="form-row-2">
+              <div class="form-row">
+                <label for="cfg-bank-id">Ngân hàng</label>
+                <select id="cfg-bank-id">
+                  <option value="VCB">Vietcombank (VCB)</option>
+                  <option value="TCB">Techcombank (TCB)</option>
+                  <option value="MB">MB Bank (MB)</option>
+                  <option value="BIDV">BIDV</option>
+                  <option value="ICB">VietinBank (ICB)</option>
+                  <option value="ACB">ACB</option>
+                  <option value="VPB">VPBank</option>
+                  <option value="TPB">TPBank</option>
+                  <option value="AGRIBANK">Agribank</option>
+                  <option value="STB">Sacombank (STB)</option>
+                  <option value="VIB">VIB</option>
+                  <option value="HDB">HDBank</option>
+                  <option value="OCB">OCB</option>
+                  <option value="MSB">MSB</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="cfg-bank-account">Số tài khoản</label>
+                <input id="cfg-bank-account" type="text" placeholder="Nhập số tài khoản thủ quỹ" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-row">
+                <label for="cfg-account-name">Chủ tài khoản (không dấu)</label>
+                <input id="cfg-account-name" type="text" placeholder="VD: NGUYEN THI THU QUY" />
+              </div>
+              <div class="form-row">
+                <label for="cfg-transfer-memo">Cú pháp chuyển khoản mẫu</label>
+                <input id="cfg-transfer-memo" type="text" placeholder="VD: HoTen A2K31 hop lop" />
+              </div>
+            </div>
+
+            <button class="btn btn-primary" type="submit">Lưu cấu hình</button>
+          </form>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-header">
+            <h2>Chia sẻ, Sao lưu &amp; Xuất dữ liệu</h2>
+          </div>
+          <div class="backup-actions">
+            <div class="backup-item">
+              <div>
+                <strong>Tạo liên kết chia sẻ lên nhóm lớp (Zalo / Messenger)</strong>
+                <p>Đóng gói toàn bộ sổ thu chi hiện tại vào 1 đường link. Bạn bè mở link sẽ thấy ngay bảng sao kê công khai.</p>
+              </div>
+              <button id="btn-share-link-2" class="btn btn-primary" type="button">Sao chép link chia sẻ</button>
+            </div>
+
+            <div class="backup-item">
+              <div>
+                <strong>Xuất Excel / CSV</strong>
+                <p>Tải bảng Sổ Thu/Chi hoặc Danh sách đóng quỹ (hỗ trợ chuẩn tiếng Việt UTF-8 trên Excel).</p>
+              </div>
+              <div class="btn-group">
+                <button id="btn-export-tx-csv" class="btn btn-secondary" type="button">CSV Thu/Chi</button>
+                <button id="btn-export-members-csv" class="btn btn-secondary" type="button">CSV Đóng quỹ</button>
+              </div>
+            </div>
+
+            <div class="backup-item">
+              <div>
+                <strong>Sao lưu &amp; Khôi phục file JSON</strong>
+                <p>Lưu bản sao dự phòng toàn bộ dữ liệu để chuyển sang máy tính hoặc điện thoại khác.</p>
+              </div>
+              <div class="btn-group">
+                <button id="btn-export-json" class="btn btn-secondary" type="button">Tải file JSON</button>
+                <label class="btn btn-secondary file-btn">
+                  Nhập file JSON
+                  <input id="input-import-json" type="file" accept="application/json" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="backup-item backup-danger">
+              <div>
+                <strong>Làm sạch / Khôi phục dữ liệu mẫu</strong>
+                <p>Xóa dữ liệu mẫu để bắt đầu nhập sổ thật cho lớp A2K31, hoặc khôi phục lại bộ dữ liệu minh họa.</p>
+              </div>
+              <div class="btn-group">
+                <button id="btn-clear-all" class="btn btn-danger-outline" type="button">Xóa trắng dữ liệu</button>
+                <button id="btn-reset-demo" class="btn btn-secondary" type="button">Nạp dữ liệu mẫu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Sổ quỹ họp lớp <strong>A2K31 - THPT Nghi Lộc 3</strong> • Minh bạch &amp; gắn kết</span>
+      <span id="last-updated-label">Cập nhật lần cuối: —</span>
+    </div>
+  </footer>
+
+  <!-- MODAL: QR Payment -->
+  <dialog id="modal-qr" class="modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Thông tin chuyển khoản đóng quỹ</h3>
+        <button class="icon-btn" data-close-modal="modal-qr" type="button" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body qr-modal-body">
+        <div id="qr-preview-wrap" class="qr-preview-wrap"></div>
+        <div class="bank-info-list">
+          <div class="bank-row"><span>Ngân hàng</span><strong id="qr-bank-name">—</strong></div>
+          <div class="bank-row"><span>Số tài khoản</span><strong class="mono-num" id="qr-account-no">—</strong></div>
+          <div class="bank-row"><span>Chủ tài khoản</span><strong id="qr-account-owner">—</strong></div>
+          <div class="bank-row"><span>Mức đóng</span><strong class="mono-num" id="qr-amount-text">—</strong></div>
+          <div class="bank-row"><span>Nội dung CK</span><strong id="qr-memo-text">—</strong></div>
+        </div>
+        <div class="modal-footer-actions">
+          <button id="btn-copy-stk" class="btn btn-primary" type="button">Sao chép số tài khoản</button>
+          <button id="btn-edit-bank-from-qr" class="btn btn-secondary" type="button">Cập nhật STK</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Add / Edit Member -->
+  <dialog id="modal-member" class="modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="member-modal-title">Thêm thành viên lớp</h3>
+        <button class="icon-btn" data-close-modal="modal-member" type="button" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="member-form" class="modal-body stack-form">
+        <input type="hidden" id="member-id" />
+        <div class="form-row">
+          <label for="member-name">Họ và tên <span class="req">*</span></label>
+          <input id="member-name" type="text" required placeholder="VD: Trần Minh Tuấn" maxlength="80" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-row">
+            <label for="member-attendees">Số người tham dự</label>
+            <input id="member-attendees" type="number" min="0" max="10" value="1" />
+          </div>
+          <div class="form-row">
+            <label for="member-status">Trạng thái đóng quỹ</label>
+            <select id="member-status">
+              <option value="unpaid">Chưa đóng</option>
+              <option value="paid">Đã đóng đủ</option>
+              <option value="partial">Đóng một phần</option>
+              <option value="sponsor">Tài trợ / Ủng hộ thêm</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-row">
+            <label for="member-expected">Mức đóng dự kiến (VNĐ)</label>
+            <input id="member-expected" type="text" inputmode="numeric" />
+          </div>
+          <div class="form-row">
+            <label for="member-paid">Số tiền đã đóng (VNĐ)</label>
+            <input id="member-paid" type="text" inputmode="numeric" value="0" />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="member-note">Ghi chú</label>
+          <input id="member-note" type="text" placeholder="VD: Đi cùng vợ/con, gửi ủng hộ từ xa..." maxlength="120" />
+        </div>
+        <div class="modal-footer-actions">
+          <button class="btn btn-secondary" data-close-modal="modal-member" type="button">Hủy</button>
+          <button class="btn btn-primary" type="submit">Lưu thành viên</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Bulk Add Members -->
+  <dialog id="modal-bulk-member" class="modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Nhập nhanh danh sách thành viên</h3>
+        <button class="icon-btn" data-close-modal="modal-bulk-member" type="button" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="bulk-member-form" class="modal-body stack-form">
+        <div class="form-row">
+          <label for="bulk-member-names">Dán danh sách họ tên (mỗi dòng 1 người)</label>
+          <textarea id="bulk-member-names" rows="7" placeholder="Nguyễn Văn A&#10;Trần Thị B&#10;Lê Hoàng C"></textarea>
+        </div>
+        <div class="modal-footer-actions">
+          <button class="btn btn-secondary" data-close-modal="modal-bulk-member" type="button">Hủy</button>
+          <button class="btn btn-primary" type="submit">Thêm vào danh sách</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Add / Edit Budget Item -->
+  <dialog id="modal-budget" class="modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="budget-modal-title">Hạng mục dự toán</h3>
+        <button class="icon-btn" data-close-modal="modal-budget" type="button" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="budget-form" class="modal-body stack-form">
+        <input type="hidden" id="budget-id" />
+        <div class="form-row">
+          <label for="budget-category">Hạng mục chi <span class="req">*</span></label>
+          <select id="budget-category" required></select>
+        </div>
+        <div class="form-row">
+          <label for="budget-planned">Số tiền dự toán (VNĐ) <span class="req">*</span></label>
+          <input id="budget-planned" type="text" inputmode="numeric" required placeholder="VD: 8.000.000" />
+        </div>
+        <div class="form-row">
+          <label for="budget-note">Mô tả chi tiết kế hoạch</label>
+          <input id="budget-note" type="text" placeholder="VD: 4 mâm tiệc × 2.000.000 đ" maxlength="140" />
+        </div>
+        <div class="modal-footer-actions">
+          <button class="btn btn-secondary" data-close-modal="modal-budget" type="button">Hủy</button>
+          <button class="btn btn-primary" type="submit">Lưu dự toán</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
