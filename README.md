@@ -2,7 +2,7 @@
 
 Trang web quản lý **Thu / Chi**, **Danh sách đóng quỹ** và **Dự toán kế hoạch họp lớp** dành cho tập thể lớp **A2K31 - THPT Nghi Lộc 3**.
 
-🌐 **Trang web trực tuyến (GitHub Pages):** https://tuongsupra.github.io/a2k31-nghi-loc-3-hop-lop/
+🌐 **Trang web trực tuyến (GitHub Pages):** https://tuongsupra.github.io/a2k31/
 
 ## Tính năng chính
 
